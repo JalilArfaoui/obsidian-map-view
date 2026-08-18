@@ -15,6 +15,7 @@ All notable changes to Map View are documented here.
 ### Fixed
 
 - Fixed issues with saving a new default preset and a few other UI quirks.
+- Property filters (`["property":"value"]`) now work in any position within a query and multiple property filters can be combined (previously only a single property filter placed at the very start of the query was parsed, otherwise the query silently returned nothing).
 
 ## 6.1.4
 

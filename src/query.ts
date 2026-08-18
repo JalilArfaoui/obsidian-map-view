@@ -35,6 +35,9 @@ export class Query {
         // 2. Replace path:"abc def/ghi" by "path:abc def/dhi" because the parser doesn't like quotes as part of the words
         // 3. Same goes for linkedto:"", linkedfrom:"" and name:""
         // 4. Replace ["property":"value"] with single quotes to avoid parser complaints.
+        //    The two replacements are global and unanchored so that a property filter can
+        //    appear at any position in the query and multiple property filters are supported
+        //    (e.g. `tag:#x AND ["type":"y"]` or `["a":"1"] AND ["b":"2"]`).
         let newString = queryString
             .replace(regex.TAG_NAME_WITH_HEADER_AND_WILDCARD, '"tag:$1"')
             .replace(regex.PATH_QUERY_WITH_HEADER, '"path:$1"')
@@ -42,8 +45,8 @@ export class Query {
             .replace(regex.LINKEDFROM_QUERY_WITH_HEADER, '"linkedfrom:$1"')
             .replace(regex.NAME_QUERY_WITH_HEADER, '"name:$1"')
             .replace(regex.DISTANCEFROM_QUERY_WITH_HEADER, '"distancefrom:$1"')
-            .replace(/^\[(")(.+?)\1:/, "['$2':")
-            .replace(/:(")(.+)?\1\]/, ":'$2']");
+            .replace(/\[(")(.+?)\1:/g, "['$2':")
+            .replace(/:(")(.*?)\1\]/g, ":'$2']");
         return newString;
     }
 

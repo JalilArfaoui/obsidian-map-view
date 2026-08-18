@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Query, normalizePropertyValues, unquote } from 'src/query';
+import { makeApp } from './testHelpers';
 
 // Helper to create a minimal mock layer
 function mockLayer(overrides: Record<string, any> = {}): any {
@@ -422,5 +423,63 @@ describe('Query.testLayer', () => {
     it('emoji+variation-selector tag query does not match layer without that tag', () => {
         const q = new Query(null as any, 'tag:#☕️');
         expect(q.testLayer(mockLayer({ tags: ['#🍵'] }))).toBe(false);
+    });
+});
+
+describe('Query.testLayer - front-matter property filters', () => {
+    it('matches a single property filter', () => {
+        const { app } = makeApp({ frontmatter: { type: 'Lieu' } });
+        const q = new Query(app, '["type":"Lieu"]');
+        expect(q.testLayer(mockLayer())).toBe(true);
+    });
+
+    it('matches a property filter placed first, combined with another operator', () => {
+        const { app } = makeApp({ frontmatter: { type: 'Lieu' } });
+        const q = new Query(app, '["type":"Lieu"] AND tag:#foo');
+        expect(q.testLayer(mockLayer({ tags: ['#foo'] }))).toBe(true);
+    });
+
+    it('matches a property filter placed after another operator', () => {
+        const { app } = makeApp({ frontmatter: { type: 'Lieu' } });
+        const q = new Query(app, 'tag:#foo AND ["type":"Lieu"]');
+        expect(q.testLayer(mockLayer({ tags: ['#foo'] }))).toBe(true);
+    });
+
+    it('matches two combined property filters', () => {
+        const { app } = makeApp({
+            frontmatter: { type: 'Lieu', tested: 'false' },
+        });
+        const q = new Query(app, '["type":"Lieu"] AND ["tested":"false"]');
+        expect(q.testLayer(mockLayer())).toBe(true);
+    });
+
+    it('evaluates a property filter placed after another operator (no false positive)', () => {
+        const { app } = makeApp({
+            frontmatter: { type: 'Lieu', tested: 'true' },
+        });
+        const q = new Query(app, 'tag:#foo AND ["tested":"false"]');
+        expect(q.testLayer(mockLayer({ tags: ['#foo'] }))).toBe(false);
+    });
+
+    it('keeps substring matching for an unquoted value after another operator', () => {
+        const { app } = makeApp({ frontmatter: { type: 'Restaurant' } });
+        // Unquoted value implies substring match: "rest" is contained in "restaurant".
+        const q = new Query(app, 'tag:#foo AND [type:rest]');
+        expect(q.testLayer(mockLayer({ tags: ['#foo'] }))).toBe(true);
+    });
+
+    it('keeps exact matching for a quoted value after another operator', () => {
+        const { app } = makeApp({ frontmatter: { type: 'Restaurant' } });
+        // Quoted value implies exact match: "rest" !== "restaurant".
+        const q = new Query(app, 'tag:#foo AND ["type":"rest"]');
+        expect(q.testLayer(mockLayer({ tags: ['#foo'] }))).toBe(false);
+    });
+
+    it('matches boolean and accented-key property values in any position', () => {
+        const { app } = makeApp({
+            frontmatter: { type: 'Lieu', testé: false },
+        });
+        const q = new Query(app, 'tag:#foo AND ["testé":"false"]');
+        expect(q.testLayer(mockLayer({ tags: ['#foo'] }))).toBe(true);
     });
 });
